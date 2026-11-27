@@ -1,0 +1,26 @@
+[package]
+name = "dirora-license"
+version = "1.0.0"
+edition = "2021"
+description = "Dirora software licensing client: activate, check in, update and run offline with signed licence answers."
+license = "MIT"
+repository = "https://github.com/dirora/license-rust"
+homepage = "https://github.com/dirora/license-rust"
+readme = "README.md"
+
+[dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+ed25519-dalek = "2.1"
+getrandom = "0.2"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "2.10", features = ["json"] }
+
+[dev-dependencies]
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+rand = "0.8"
+tempfile = "3"
+tiny_http = "0.12"

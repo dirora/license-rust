@@ -93,6 +93,7 @@ Set the **build date** to the release date of the version you ship. That date is
 | `valid_until` | How long the answer may be used offline |
 | `license_model` | `node_locked`, or `floating`: a seat lease that must be renewed (check in) and released |
 | `auth` | `key`, or `user` when the machine is signed in with a customer account |
+| `sku` | The SKU of the plan the licence is on now (it changes when the customer upgrades or falls back to another plan); absent when the product has no SKU |
 | `seats` | Seats on the licence (multi-seat licences) |
 | `offline` | Activated with a licence file; no check-ins needed |
 | `expires_at` | End of a subscription or a trial (`license_type` `trial`) |
@@ -122,7 +123,7 @@ Set `product_id` in the configuration and call `start_trial(email)`. The shop is
 
 ## Sign in with a customer account
 
-Instead of a key, the customer can sign this machine in with their shop account (`product_id` must be set):
+Instead of a key, the customer can sign this machine in with their shop account. Set `product_id`, or `sku` to name the product by its SKU (it stays the same when the shop renames the product). A licence on any plan of the product signs in, so a customer who upgraded keeps signing in; the answer's `sku` says which plan the licence is on now. A customer with no licence is offered the product's plan on the approval page.
 
 1. `start_sign_in()` returns a short **user code** and a **verification URL**. Show both, or open the URL in the browser.
 2. The customer opens the page, signs in and approves the code.

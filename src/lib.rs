@@ -149,6 +149,8 @@ pub struct Token {
     pub seats: i64,
     /// Activated with a licence file; no check-ins.
     pub offline: bool,
+    /// SKU of the licence's current plan; None when the product has none.
+    pub sku: Option<String>,
 }
 
 fn parse_time(s: Option<&str>) -> Option<DateTime<Utc>> {
@@ -262,6 +264,9 @@ pub struct Config {
     pub extra_public_keys_hex: Vec<String>,
     /// Product id: trials and sign-in need it.
     pub product_id: String,
+    /// Sign-in only, used when `product_id` is empty: names the product by
+    /// its SKU (it stays the same when the shop renames the product).
+    pub sku: String,
     pub base_url: String,
     /// Default: `machine_fingerprint(tenant)`.
     pub fingerprint: String,
@@ -283,6 +288,7 @@ impl Default for Config {
             public_key_hex: String::new(),
             extra_public_keys_hex: Vec::new(),
             product_id: String::new(),
+            sku: String::new(),
             base_url: DEFAULT_BASE_URL.into(),
             fingerprint: String::new(),
             machine_label: String::new(),
@@ -603,10 +609,14 @@ impl Client {
 
     /// Begin signing this machine in with a customer account: show `user_code` and open `verification_url`.
     pub fn start_sign_in(&self) -> Result<SignIn, Error> {
-        if self.cfg.product_id.is_empty() {
-            return Err(Error::Config("product_id is required for sign-in".into()));
-        }
-        let d = self.post_data("/device/start", self.client_info(json!({"product_id": self.cfg.product_id}), None))?;
+        let product = if !self.cfg.product_id.is_empty() {
+            json!({"product_id": self.cfg.product_id})
+        } else if !self.cfg.sku.is_empty() {
+            json!({"sku": self.cfg.sku})
+        } else {
+            return Err(Error::Config("product_id or sku is required for sign-in".into()));
+        };
+        let d = self.post_data("/device/start", self.client_info(product, None))?;
         let mut s: SignIn = serde_json::from_value(d).map_err(|e| Error::Transport(e.to_string()))?;
         s.started = self.now();
         Ok(s)

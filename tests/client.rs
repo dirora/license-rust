@@ -43,6 +43,8 @@ struct Fake {
     seen: HashSet<String>,
     used: i64,
     device_fp: String,
+    /// How the last sign-in named the product: "product_id=… sku=…".
+    sign_in_for: String,
 }
 
 struct Api {
@@ -62,7 +64,7 @@ fn token(sk: &SigningKey, floating: bool, fp: &Value, nonce: &Value, auth: &str,
     let now = Utc::now();
     let valid = if floating { Duration::minutes(10) } else { Duration::hours(48) };
     let mut p = json!({"v": 2, "status": "valid", "machine_fingerprint": fp, "nonce": nonce, "updates_policy": "lifetime",
-        "license_model": if floating { "floating" } else { "node_locked" }, "auth": auth,
+        "license_model": if floating { "floating" } else { "node_locked" }, "auth": auth, "sku": "PLAN-PRO",
         "issued_at": iso(now), "checkin_after": iso(now + valid / 2), "valid_until": iso(now + valid)});
     for (k, v) in extra.as_object().unwrap() {
         p[k] = v.clone();
@@ -110,6 +112,7 @@ fn serve() -> Api {
                     "token": token(&k, false, &fp, &b["nonce"], "key", json!({"license_type": "trial", "expires_at": iso(Utc::now() + Duration::days(14))}))})),
                 "/device/start" => {
                     f.device_fp = fps;
+                    f.sign_in_for = format!("product_id={} sku={}", b["product_id"].as_str().unwrap_or(""), b["sku"].as_str().unwrap_or(""));
                     data(json!({"device_code": "dev-1", "user_code": "ABCD-EFGH", "verification_url": "https://shop/account/device", "expires_in": 900, "interval": 0}))
                 }
                 "/device/poll" => {
@@ -248,8 +251,31 @@ fn trial_and_sign_in() {
     api.state.lock().unwrap().approved = true;
     let tok = c.wait_for_sign_in(&s).unwrap();
     assert_eq!(tok.auth.as_deref(), Some("user"));
+    assert_eq!(tok.sku.as_deref(), Some("PLAN-PRO"));
+    assert_eq!(api.state.lock().unwrap().sign_in_for, "product_id=p-1 sku=");
     assert!(c.signed_in() && c.check().can_run);
     assert!(make(&api, "fp-1", &cache).signed_in());
+}
+
+#[test]
+fn sign_in_by_sku() {
+    let api = serve();
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = |fp: &str, file: &str, sku: &str| Config {
+        tenant: "shop".into(),
+        public_key_hex: api.pub_hex.clone(),
+        sku: sku.into(),
+        base_url: api.base.clone(),
+        fingerprint: fp.into(),
+        cache_path: Some(dir.path().join(file)),
+        timeout: std::time::Duration::from_secs(2),
+        ..Config::default()
+    };
+    let c = Client::new(cfg("fp-s", "s.json", "PLAN-FREE")).unwrap();
+    c.start_sign_in().unwrap();
+    assert_eq!(api.state.lock().unwrap().sign_in_for, "product_id= sku=PLAN-FREE");
+    let none = Client::new(cfg("fp-n", "n.json", "")).unwrap();
+    assert!(none.start_sign_in().is_err());
 }
 
 #[test]
